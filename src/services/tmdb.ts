@@ -16,3 +16,17 @@ export async function getPopularMovies(page = 1) {
   });
   return data.results;
 }
+
+export async function searchMovies(query: string, page = 1) {
+  const { data } = await tmdb.get<PagedResponse<Movie>>("/search/movie", {
+    params: { query, page },
+  });
+  return data.results;
+}
+
+export async function getMovieDetails(id: number) {
+  const { data } = await tmdb.get<Movie>(`/movie/${id}`, {
+    params: { append_to_response: "videos,credits" },
+  });
+  return data;
+}

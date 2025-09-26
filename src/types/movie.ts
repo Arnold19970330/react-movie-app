@@ -1,6 +1,7 @@
 export type Movie = {
   id: number;
   title: string;
+  imdb_id: number;
   overview: string;
   poster_path: string | null;
   release_date: string;

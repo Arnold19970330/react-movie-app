@@ -1,16 +1,58 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { getMovieDetails } from "../services/tmdb";
+import { addToFavorites, removeFromFavorites, isFavorite } from "../services/favorites";
+import type { Movie } from "../types/movie";
 
 export default function MovieDetail() {
   const { id } = useParams();
   const [movie, setMovie] = useState<any | null>(null);
+  const [favorite, setFavorite] = useState(false);
 
   useEffect(() => {
     if (id) {
       getMovieDetails(Number(id)).then(setMovie);
     }
   }, [id]);
+
+  useEffect(() => {
+    if (movie?.id) {
+      setFavorite(isFavorite(movie.id));
+    }
+    
+    const handleFavoritesUpdate = () => {
+      if (movie?.id) {
+        setFavorite(isFavorite(movie.id));
+      }
+    };
+    
+    window.addEventListener("favoritesUpdated", handleFavoritesUpdate);
+    return () => {
+      window.removeEventListener("favoritesUpdated", handleFavoritesUpdate);
+    };
+  }, [movie?.id]);
+
+  const handleFavoriteClick = () => {
+    if (!movie) return;
+    
+    const movieData: Movie = {
+      id: movie.id,
+      title: movie.title,
+      imdb_id: movie.imdb_id,
+      overview: movie.overview,
+      poster_path: movie.poster_path,
+      release_date: movie.release_date,
+      vote_average: movie.vote_average,
+    };
+
+    if (favorite) {
+      removeFromFavorites(movie.id);
+      setFavorite(false);
+    } else {
+      addToFavorites(movieData);
+      setFavorite(true);
+    }
+  };
 
   if (!movie) {
     return <p className="text-center mt-20 text-gray-400">Loading...</p>;
@@ -44,18 +86,31 @@ export default function MovieDetail() {
 
         {/* Info */}
         <div className="flex-1 space-y-4">
-          <div className="flex justify-between items-start">
+          <div className="flex justify-between items-start gap-4">
             <h1 className="text-4xl font-bold text-gray-800 drop-shadow-md">
               {movie.title}
             </h1>
-            <a
-              href={`https://www.imdb.com/title/${movie.imdb_id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="bg-yellow-500 text-black px-4 py-2 rounded font-semibold hover:bg-yellow-400 transition"
-            >
-              View on IMDb
-            </a>
+            <div className="flex gap-2">
+              <button
+                onClick={handleFavoriteClick}
+                className={`px-4 py-2 rounded font-semibold transition flex items-center gap-2 ${
+                  favorite
+                    ? "bg-yellow-400 text-gray-900 hover:bg-yellow-300"
+                    : "bg-gray-700 text-white hover:bg-gray-600"
+                }`}
+                aria-label={favorite ? "Remove from favorites" : "Add to favorites"}
+              >
+                {favorite ? "❤️ Remove from Favorites" : "🤍 Add to Favorites"}
+              </button>
+              <a
+                href={`https://www.imdb.com/title/${movie.imdb_id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="bg-yellow-500 text-black px-4 py-2 rounded font-semibold hover:bg-yellow-400 transition"
+              >
+                View on IMDb
+              </a>
+            </div>
           </div>
 
           {movie.tagline && (
@@ -145,21 +200,45 @@ export default function MovieDetail() {
       <div className="relative max-w-6xl mx-auto mt-10 p-6">
         <h2 className="text-2xl font-bold mb-4">Cast</h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-4">
-          {movie.credits?.cast?.slice(0, 6).map((actor: any) => (
-            <div key={actor.id} className="text-center">
-              <img
-                src={
-                  actor.profile_path
-                    ? `https://image.tmdb.org/t/p/w200${actor.profile_path}`
-                    : "https://via.placeholder.com/200x300?text=No+Image"
-                }
-                alt={actor.name}
-                className="rounded-lg shadow"
-              />
-              <p className="mt-2 font-semibold">{actor.name}</p>
-              <p className="text-sm text-gray-400">{actor.character}</p>
-            </div>
-          ))}
+          {movie.credits?.cast?.slice(0, 6).map((actor: any) => {
+            const profileUrl = actor.profile_path
+              ? `https://image.tmdb.org/t/p/w200${actor.profile_path}`
+              : null;
+            
+            const placeholderSvg = `data:image/svg+xml,${encodeURIComponent(`
+              <svg width="200" height="300" xmlns="http://www.w3.org/2000/svg">
+                <rect width="200" height="300" fill="#374151"/>
+                <circle cx="100" cy="90" r="35" fill="#6B7280"/>
+                <rect x="65" y="140" width="70" height="80" rx="5" fill="#6B7280"/>
+              </svg>
+            `)}`;
+
+            return (
+              <div key={actor.id} className="text-center">
+                {profileUrl ? (
+                  <img
+                    src={profileUrl}
+                    alt={actor.name}
+                    className="rounded-lg shadow w-full h-auto object-cover aspect-[2/3] bg-gray-700"
+                    onError={(e) => {
+                      const target = e.target as HTMLImageElement;
+                      target.src = placeholderSvg;
+                    }}
+                  />
+                ) : (
+                  <div className="rounded-lg shadow w-full aspect-[2/3] bg-gray-700 flex items-center justify-center">
+                    <img
+                      src={placeholderSvg}
+                      alt="No image"
+                      className="w-full h-full object-cover rounded-lg"
+                    />
+                  </div>
+                )}
+                <p className="mt-2 font-semibold">{actor.name}</p>
+                <p className="text-sm text-gray-400">{actor.character}</p>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

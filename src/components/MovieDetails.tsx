@@ -235,7 +235,7 @@ export default function MovieDetail() {
                   </div>
                 )}
                 <p className="mt-2 font-semibold">{actor.name}</p>
-                <p className="text-sm text-gray-400">{actor.character}</p>
+                <p className="text-sm text-yellow-300">{actor.character}</p>
               </div>
             );
           })}
